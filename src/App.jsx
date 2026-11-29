@@ -18,6 +18,7 @@ import { todayISO } from './utils/dates';
 import { useAuth } from './hooks/useAuth';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useTimerNotification } from './hooks/useTimerNotification';
+import LoginScreen, { LoadingScreen } from './components/LoginScreen';
 
 const VALID_PAGES = ['dashboard', 'subjects', 'homework', 'tests', 'daily', 'weekly', 'monthly', 'data'];
 const LAST_PAGE_KEY = 'ca-final-os-last-page';
@@ -41,7 +42,7 @@ export default function App() {
   const [subjectTrackerActiveId, setSubjectTrackerActiveId] = useState(null);
   const [fullscreenTimerOpen, setFullscreenTimerOpen] = useState(false);
 
-  const { user, authLoading, signUp, signIn, signOutUser, configured } = useAuth();
+  const { user, authLoading, signUp, signIn, resetPassword, signOutUser, configured } = useAuth();
   const syncStatus = useCloudSync(user, state, setState);
   const cloudSync = { configured, user, authLoading, status: syncStatus, signIn, signUp, signOutUser };
 
@@ -141,6 +142,10 @@ export default function App() {
     monthly: <MonthlyDashboard state={state} setState={setState} />,
     data: <DataManager state={state} setState={setState} cloudSync={cloudSync} />,
   };
+
+  // Sign-in comes first: nothing else is shown until you are signed in.
+  if (configured && authLoading) return <LoadingScreen />;
+  if (configured && !user) return <LoginScreen signIn={signIn} signUp={signUp} resetPassword={resetPassword} />;
 
   return (
     <div className="min-h-screen bg-base-950 text-ink-100 flex">

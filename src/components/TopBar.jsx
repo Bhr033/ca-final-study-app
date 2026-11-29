@@ -21,11 +21,11 @@ export default function TopBar({ page, settings, savedAt, onMenuClick, syncStatu
 
   return (
     <div className="sticky top-0 z-30 bg-base-950/90 backdrop-blur border-b border-base-700">
-      <div className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 lg:px-8 h-16">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4 lg:px-8 min-h-16 py-1.5">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <MobileNavTrigger onClick={onMenuClick} />
           <div className="min-w-0">
-            <h1 className="font-display font-bold text-base sm:text-lg text-ink-100 truncate">{title}</h1>
+            <h1 className="font-display font-bold text-base sm:text-lg leading-tight text-ink-100 break-words">{title}</h1>
             <p className="text-xs text-ink-500 hidden sm:block truncate">{subtitle}</p>
           </div>
         </div>

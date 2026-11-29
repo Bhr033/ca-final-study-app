@@ -4,6 +4,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
+  sendPasswordResetEmail,
 } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../firebase/client';
 
@@ -54,10 +55,19 @@ export function useAuth() {
     }
   };
 
+  const resetPassword = async (email) => {
+    if (!auth) throw new Error('Cloud sync is not set up yet.');
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (err) {
+      throw new Error(friendlyError(err));
+    }
+  };
+
   const signOutUser = async () => {
     if (!auth) return;
     await signOut(auth);
   };
 
-  return { user, authLoading, signUp, signIn, signOutUser, configured: isFirebaseConfigured };
+  return { user, authLoading, signUp, signIn, resetPassword, signOutUser, configured: isFirebaseConfigured };
 }

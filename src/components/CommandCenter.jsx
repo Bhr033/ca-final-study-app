@@ -98,7 +98,7 @@ export default function CommandCenter({ state, setState, setPage }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <Card title="Overall Readiness" subtitle="Weighted across all papers" className="flex flex-col items-center justify-center">
+        <Card title="Overall Readiness" subtitle="Weighted across all papers" className="flex flex-col items-center justify-center w-full" bodyClassName="flex flex-col items-center w-full">
           <ProgressRing value={readiness} size={150} color="#8B5CF6" sublabel={readiness < 30 ? 'Just starting' : readiness < 70 ? 'Building momentum' : 'Exam ready'} />
           <div className="flex gap-2 w-full mt-4">
             <Button className="flex-1" onClick={() => setLogOpen(true)}>
@@ -243,14 +243,14 @@ export default function CommandCenter({ state, setState, setPage }) {
         {todaysTasks.length === 0 ? (
           <p className="text-sm text-ink-500">Nothing scheduled yet. Head to the Daily Planner to lay out today's sessions.</p>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
             {todaysTasks.map((t) => {
               const subj = subjects.find((s) => s.id === t.subjectId);
               return (
-                <div key={t.id} className="bg-base-800 border border-base-700 rounded-xl p-3">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-medium text-ink-100 truncate">{t.title}</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded ${t.completed ? 'bg-emerald-500/15 text-emerald-400' : 'bg-base-700 text-ink-500'}`}>
+                <div key={t.id} className="bg-base-800 border border-base-700 rounded-xl p-3 min-w-0">
+                  <div className="flex items-center justify-between gap-2 mb-1 min-w-0">
+                    <span className="text-xs font-medium text-ink-100 truncate min-w-0">{t.title}</span>
+                    <span className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded ${t.completed ? 'bg-emerald-500/15 text-emerald-400' : 'bg-base-700 text-ink-500'}`}>
                       {t.completed ? 'Done' : 'Not started'}
                     </span>
                   </div>
