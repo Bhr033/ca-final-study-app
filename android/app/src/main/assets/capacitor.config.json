@@ -1,0 +1,19 @@
+{
+	"appId": "com.bhargava.cafinalstudy",
+	"appName": "CA Final Study",
+	"webDir": "dist",
+	"server": {
+		"url": "https://ca-final-study-bhargava.netlify.app/",
+		"cleartext": false,
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#0d1118"
+	},
+	"plugins": {
+		"LocalNotifications": {
+			"smallIcon": "ic_stat_icon",
+			"iconColor": "#6d6bf6"
+		}
+	}
+}
