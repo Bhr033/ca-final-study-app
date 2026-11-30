@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Upload, RotateCcw, Save } from 'lucide-react';
 import Card from './shared/Card';
 import { Button, Input, Label } from './shared/FormControls';
@@ -14,6 +14,10 @@ export default function DataManager({ state, setState, cloudSync }) {
   const [resetOpen, setResetOpen] = useState(false);
   const [importMsg, setImportMsg] = useState('');
   const fileRef = useRef(null);
+
+  // When settings change from another device, refresh the form so a later
+  // Save can't overwrite the newer values with stale ones.
+  useEffect(() => { setDraft(settings); }, [settings]);
 
   const saveSettings = () => setState((prev) => ({ ...prev, settings: draft }));
 

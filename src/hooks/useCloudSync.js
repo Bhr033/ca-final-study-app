@@ -1,34 +1,149 @@
 import { useEffect, useRef, useState } from 'react';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/client';
-import { getLastLocalChangeAt } from '../utils/storage';
+import { normalizeState } from '../utils/storage';
+import { mergeStates } from '../utils/syncMerge';
 
-const PUSH_DEBOUNCE_MS = 1200;
+const PUSH_DEBOUNCE_MS = 700;
+const META_KEY = 'ca-final-os-v1-sync-meta';
+const CLIENT_KEY = 'ca-final-os-v1-client-id';
+const STASH_KEY = 'ca-final-os-v1-stash';
 
-// Sync status values and what each one means for the UI:
-//   'unavailable'  — Firebase isn't configured in this build (no .env). Not an error.
-//   'signed-out'   — configured, but nobody's signed in. The only state that should ever read as "off".
-//   'loading'      — signed in, reconciling local vs cloud for the first time this session.
-//   'syncing'      — a local change is actively being written to the server right now.
-//   'synced'       — signed in, up to date, nothing pending.
-//   'offline'      — signed in, working from local cache because there's no network right now;
-//                    changes are queued and will sync automatically once back online.
-//   'error'        — a sync operation failed (shown, but never silently downgraded to "off").
+// Sync status values (shown in the top bar and Data Manager):
+//   'unavailable' | 'signed-out' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error'
+//
+// How syncing works (so two browsers + the app always agree):
+//  * The cloud holds ONE copy of your data, stamped with when it was saved
+//    and which device saved it.
+//  * Every device remembers (a) the stamp of the cloud copy it last matched
+//    and (b) whether it has edits the cloud doesn't have yet ("dirty").
+//  * A device that has NO unsynced edits always takes the cloud copy when
+//    it is newer — so a freshly opened or freshly signed-in browser can
+//    never overwrite your real data with blank data.
+//  * A device that DOES have unsynced edits merges them with the newer
+//    cloud copy item-by-item instead of overwriting it.
+//  * A device ignores the echo of its own saves, so it never re-applies old
+//    data on top of what you are typing.
+
+function getClientId() {
+  try {
+    let id = localStorage.getItem(CLIENT_KEY);
+    if (!id) {
+      id = `c_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+      localStorage.setItem(CLIENT_KEY, id);
+    }
+    return id;
+  } catch {
+    return `c_${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+function readMeta() {
+  try {
+    return JSON.parse(localStorage.getItem(META_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeMeta(meta) {
+  try {
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+  } catch {
+    // storage full / blocked — sync still works for this session
+  }
+}
+
+// Safety copy of local data right before it is replaced by the cloud copy.
+function stash(state) {
+  try {
+    localStorage.setItem(STASH_KEY, JSON.stringify({ at: Date.now(), state }));
+  } catch {
+    // ignore
+  }
+}
+
 export function useCloudSync(user, state, setState) {
   const [status, setStatus] = useState(db ? 'signed-out' : 'unavailable');
-  const applyingRemoteRef = useRef(false);
-  const pushTimerRef = useRef(null);
-  const reconciledRef = useRef(false);
+  const uid = user?.uid || null;
+
   const stateRef = useRef(state);
   stateRef.current = state;
+  const initialStateRef = useRef(state); // the data loaded from this device at startup
+  const appliedRef = useRef(null); // the last state object that CAME FROM the cloud
+  const baseRef = useRef(null); // cloud payload at the last sync (for merging)
+  const baseTsRef = useRef(0); // cloud stamp at the last sync
+  const reconciledRef = useRef(false);
+  const pushTimerRef = useRef(null);
+  const clientId = useRef(getClientId()).current;
 
-  // --- Sign-in / sign-out lifecycle: reconcile once, then subscribe live ---
+  const refFor = (id) => doc(db, 'users', id, 'appState', 'data');
+
+  const clearPending = () => {
+    if (pushTimerRef.current) {
+      clearTimeout(pushTimerRef.current);
+      pushTimerRef.current = null;
+    }
+  };
+
+  const applyRemote = (remote) => {
+    const payload = remote.payload || {};
+    const normalized = normalizeState(payload);
+    // A timer running on another device should keep running here too.
+    const next = payload.stopwatch ? { ...normalized, stopwatch: { ...payload.stopwatch } } : normalized;
+    appliedRef.current = next;
+    baseRef.current = payload;
+    baseTsRef.current = remote.updatedAt || 0;
+    clearPending();
+    writeMeta({ uid, baseUpdatedAt: remote.updatedAt || 0, dirty: false });
+    setState(next);
+  };
+
+  const doPush = async () => {
+    pushTimerRef.current = null;
+    if (!db || !uid) return;
+    const toPush = stateRef.current;
+    const ts = Math.max(Date.now(), baseTsRef.current + 1);
+    try {
+      await setDoc(refFor(uid), { payload: toPush, updatedAt: ts, by: clientId });
+      baseRef.current = toPush;
+      baseTsRef.current = ts;
+      // Only mark "clean" if nothing else was edited while this was sending.
+      if (stateRef.current === toPush) writeMeta({ uid, baseUpdatedAt: ts, dirty: false });
+    } catch (err) {
+      console.error('Cloud sync: push failed', err);
+      setStatus('error');
+    }
+  };
+
+  const schedulePush = () => {
+    clearPending();
+    pushTimerRef.current = setTimeout(doPush, PUSH_DEBOUNCE_MS);
+  };
+
+  // A newer copy arrived from another device.
+  const onRemote = (remote) => {
+    const meta = readMeta();
+    const hasUnsyncedEdits = meta.uid === uid && meta.dirty;
+    if (!hasUnsyncedEdits) {
+      applyRemote(remote);
+      return;
+    }
+    // Both sides changed: merge item-by-item, then save the result.
+    const merged = mergeStates(baseRef.current, stateRef.current, remote.payload || {});
+    baseRef.current = remote.payload || {};
+    baseTsRef.current = remote.updatedAt || 0;
+    writeMeta({ uid, baseUpdatedAt: remote.updatedAt || 0, dirty: true, dirtySince: meta.dirtySince || Date.now() });
+    setState(merged); // counts as a local edit -> gets pushed
+  };
+
+  // --- Sign-in / sign-out lifecycle: reconcile once, then listen live ---
   useEffect(() => {
     if (!db) {
       setStatus('unavailable');
       return;
     }
-    if (!user) {
+    if (!uid) {
       setStatus('signed-out');
       reconciledRef.current = false;
       return;
@@ -37,28 +152,43 @@ export function useCloudSync(user, state, setState) {
     let cancelled = false;
     let unsubscribe = null;
     setStatus('loading');
-    const ref = doc(db, 'users', user.uid, 'appState', 'data');
+    const ref = refFor(uid);
 
     (async () => {
       try {
         const snap = await getDoc(ref);
         if (cancelled) return;
+        const meta = readMeta();
+        const sameUser = meta.uid === uid;
 
         if (!snap.exists()) {
-          // First time this account has ever synced — seed the cloud with
-          // whatever's on this device right now.
-          await setDoc(ref, { payload: stateRef.current, updatedAt: Date.now() });
+          // First time this account syncs: seed the cloud with this device's data.
+          const ts = Date.now();
+          await setDoc(ref, { payload: stateRef.current, updatedAt: ts, by: clientId });
+          baseRef.current = stateRef.current;
+          baseTsRef.current = ts;
+          writeMeta({ uid, baseUpdatedAt: ts, dirty: false });
         } else {
           const remote = snap.data();
-          const localChangedAt = getLastLocalChangeAt();
-          if ((remote.updatedAt || 0) > localChangedAt) {
-            // The cloud has something newer than this browser has ever
-            // seen (e.g. synced from another device) — pull it down.
-            applyingRemoteRef.current = true;
-            setState(remote.payload);
+          const remoteTs = remote.updatedAt || 0;
+          if (sameUser && meta.dirty) {
+            if (remoteTs <= (meta.baseUpdatedAt || 0)) {
+              // Nobody else saved since; this device's offline edits just go up.
+              baseRef.current = remote.payload || null;
+              baseTsRef.current = remoteTs;
+              schedulePush();
+            } else {
+              onRemote(remote);
+            }
+          } else if (sameUser && remoteTs <= (meta.baseUpdatedAt || 0)) {
+            // Already up to date.
+            baseRef.current = remote.payload || null;
+            baseTsRef.current = remoteTs;
           } else {
-            // This browser is at least as current as the cloud — push up.
-            await setDoc(ref, { payload: stateRef.current, updatedAt: Date.now() });
+            // New sign-in on this device (or the cloud is newer) and there is
+            // nothing unsynced here -> the cloud copy is the truth.
+            if (!sameUser) stash(stateRef.current);
+            applyRemote(remote);
           }
         }
       } catch (err) {
@@ -68,31 +198,22 @@ export function useCloudSync(user, state, setState) {
 
       if (cancelled) return;
       reconciledRef.current = true;
+      if (readMeta().dirty && !pushTimerRef.current && uid === readMeta().uid) schedulePush();
 
       unsubscribe = onSnapshot(
         ref,
         { includeMetadataChanges: true },
         (snap) => {
           if (!snap.exists()) return;
-          const remote = snap.data();
-
           if (snap.metadata.hasPendingWrites) {
-            // A write from this device is in flight. If it hasn't even
-            // reached the local cache confirmation yet, still call it
-            // "syncing" (not "offline") — only genuinely queued-with-no-
-            // network writes should read as offline.
             setStatus(snap.metadata.fromCache ? 'offline' : 'syncing');
             return;
           }
-
-          // A confirmed, server-acknowledged snapshot. If it didn't
-          // originate from this tab's own last push, apply it locally.
-          const localChangedAt = getLastLocalChangeAt();
-          if ((remote.updatedAt || 0) > localChangedAt + 500) {
-            applyingRemoteRef.current = true;
-            setState(remote.payload);
-          }
           setStatus(snap.metadata.fromCache ? 'offline' : 'synced');
+          const remote = snap.data();
+          if (remote.by === clientId) return; // echo of our own save
+          if ((remote.updatedAt || 0) <= baseTsRef.current) return; // nothing new
+          onRemote(remote);
         },
         (err) => {
           console.error('Cloud sync: listener error', err);
@@ -103,68 +224,58 @@ export function useCloudSync(user, state, setState) {
 
     return () => {
       cancelled = true;
+      reconciledRef.current = false;
+      clearPending();
       if (unsubscribe) unsubscribe();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid]);
+  }, [uid]);
 
-  // --- Push local changes up, debounced, skipping remote-triggered ones ---
+  // --- A real edit on this device: mark it unsynced and send it soon ---
   useEffect(() => {
-    if (!db || !user || !reconciledRef.current) return;
-    if (applyingRemoteRef.current) {
-      applyingRemoteRef.current = false;
-      return;
-    }
-
-    if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
-    pushTimerRef.current = setTimeout(async () => {
-      pushTimerRef.current = null;
-      try {
-        const ref = doc(db, 'users', user.uid, 'appState', 'data');
-        await setDoc(ref, { payload: state, updatedAt: Date.now() });
-      } catch (err) {
-        console.error('Cloud sync: push failed', err);
-        setStatus('error');
-      }
-    }, PUSH_DEBOUNCE_MS);
-
-    return () => clearTimeout(pushTimerRef.current);
+    if (!db || !uid) return;
+    if (state === appliedRef.current || state === initialStateRef.current) return;
+    // Changes the app makes by itself while it is still loading (before we
+    // have compared with the cloud) are not your edits — counting them is
+    // what let a freshly opened browser overwrite the cloud with blank data.
+    if (!reconciledRef.current) return;
+    const meta = readMeta();
+    writeMeta({
+      ...meta,
+      uid,
+      dirty: true,
+      dirtySince: meta.dirty ? meta.dirtySince : Date.now(),
+    });
+    schedulePush();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, user?.uid]);
+  }, [state, uid]);
 
-  // Same mobile-lifecycle problem as the local save: a phone getting locked
-  // or the app getting switched away from can freeze/kill this tab's JS
-  // well inside the debounce window above, so a pending cloud push might
-  // never actually get sent — the session saves locally on that phone but
-  // never reaches Firestore, so no other device ever sees it. The moment
-  // the page is about to go hidden, send whatever push is currently queued
-  // right away instead of waiting out the debounce.
+  // Phones freeze a hidden tab within a second: send anything waiting right
+  // away when the page is hidden, and retry when the page comes back or the
+  // network returns.
   useEffect(() => {
-    if (!db || !user) return;
-
-    const flushPush = () => {
-      if (!pushTimerRef.current) return; // nothing queued right now
-      clearTimeout(pushTimerRef.current);
-      pushTimerRef.current = null;
-      const ref = doc(db, 'users', user.uid, 'appState', 'data');
-      // Fire-and-forget: pages being hidden/unloaded can't reliably await a
-      // network round-trip anyway. Firestore's IndexedDB persistence queues
-      // this write durably even if it doesn't finish before the tab is
-      // actually killed a moment later.
-      setDoc(ref, { payload: stateRef.current, updatedAt: Date.now() }).catch((err) => {
-        console.error('Cloud sync: flush push failed', err);
-      });
+    if (!db || !uid) return;
+    const flush = () => {
+      if (pushTimerRef.current) {
+        clearPending();
+        doPush();
+      }
     };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') flushPush();
+    const retry = () => {
+      const meta = readMeta();
+      if (reconciledRef.current && meta.uid === uid && meta.dirty && !pushTimerRef.current) schedulePush();
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('pagehide', flushPush);
+    const onVisibility = () => (document.visibilityState === 'hidden' ? flush() : retry());
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('online', retry);
     return () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('pagehide', flushPush);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('online', retry);
     };
-  }, [user?.uid]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid]);
 
   return status;
 }
