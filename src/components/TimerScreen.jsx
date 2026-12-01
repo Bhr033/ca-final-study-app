@@ -86,7 +86,7 @@ export default function TimerScreen({
 
   return (
     <div className="fixed inset-0 z-50 bg-base-950 overflow-y-auto">
-      <div className="max-w-md mx-auto px-4 pt-4 pb-8 min-h-full flex flex-col">
+      <div className="max-w-md lg:max-w-5xl mx-auto px-4 lg:px-8 pt-4 lg:pt-8 pb-8 min-h-full flex flex-col">
         {/* Top row: minimise + title */}
         <div className="flex items-start gap-2">
           <button
@@ -108,8 +108,10 @@ export default function TimerScreen({
           </div>
         </div>
 
+        <div className="flex flex-col flex-1 lg:flex-none lg:grid lg:grid-cols-2 lg:gap-8 lg:items-center lg:mt-6">
+        <div className="flex flex-col">
         {/* Subject card */}
-        <div className="mt-5 bg-base-850 border border-base-700 rounded-2xl p-4">
+        <div className="mt-5 bg-base-850 border border-base-700 rounded-2xl p-4 lg:p-5">
           <div className="flex items-center gap-3">
             <div className="flex-1 h-2.5 rounded-full bg-base-700 overflow-hidden">
               <div className="h-full rounded-full" style={{ width: `${Math.min(100, progress)}%`, background: color }} />
@@ -124,7 +126,7 @@ export default function TimerScreen({
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl p-2.5 min-w-0" style={{ background: `${color}14` }}>
                 <div className="text-[11px] truncate" style={{ color }}>{label}</div>
-                <div className="text-base font-bold text-ink-100 mt-1 truncate tabular">{value}</div>
+                <div className="text-base lg:text-xl font-bold text-ink-100 mt-1 truncate tabular">{value}</div>
               </div>
             ))}
           </div>
@@ -134,7 +136,7 @@ export default function TimerScreen({
         <div className="flex gap-2 mt-3">
           <button
             onClick={onComplete}
-            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl font-semibold text-sm"
+            className="flex-1 flex items-center justify-center gap-2 py-3.5 lg:py-4 rounded-2xl font-semibold text-sm"
             style={{ background: `${color}22`, color }}
           >
             <Circle size={18} /> Mark as Done
@@ -149,12 +151,14 @@ export default function TimerScreen({
           </button>
         </div>
 
+        </div>
+
         {/* Timer ring */}
-        <div className="mt-3 bg-base-850 border border-base-700 rounded-2xl pt-6 pb-4 px-3 flex-1 flex flex-col items-center justify-center">
+        <div className="mt-3 lg:mt-5 bg-base-850 border border-base-700 rounded-2xl pt-6 pb-4 lg:py-8 px-3 flex-1 lg:flex-none flex flex-col items-center justify-center">
           <Ring
             fraction={hourFraction}
             color={color}
-            size={Math.min(280, typeof window !== 'undefined' ? window.innerWidth - 64 : 280)}
+            size={typeof window === 'undefined' ? 280 : window.innerWidth >= 1024 ? 340 : Math.min(280, window.innerWidth - 64)}
             action={
               <button
                 onClick={stopwatch.running ? onPause : onResume}
@@ -177,6 +181,7 @@ export default function TimerScreen({
           >
             <X size={14} /> Discard session
           </button>
+        </div>
         </div>
       </div>
     </div>
