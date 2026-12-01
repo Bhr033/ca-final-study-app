@@ -40,15 +40,15 @@ export default function StopwatchBar({ state, setState, onJumpToChapter, onOpenF
             <Timer size={14} style={{ color: subject?.color || '#6d6bf6' }} />
           </div>
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 cursor-pointer" onClick={onJumpToChapter} role="button">
             <div className="text-[11px] sm:text-xs font-medium text-ink-100 truncate flex items-center gap-1.5">
               {subject && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: subject.color }} />}
               {subject ? subject.shortName : 'Study session'}
               {chapter ? ` · ${chapter.name}` : ''}
             </div>
-            <button onClick={onJumpToChapter} className="hidden sm:block text-[11px] text-ink-500 hover:text-brand-400 truncate">
-              {stopwatch.running ? 'Running — tap to view' : 'Paused — tap to view'}
-            </button>
+            <div className="hidden sm:block text-[11px] text-ink-500 hover:text-brand-400 truncate">
+              {stopwatch.running ? 'Running — tap to open' : 'Paused — tap to open'}
+            </div>
           </div>
 
           <span className="text-sm sm:text-base font-bold font-display tabular text-ink-100 shrink-0">{formatElapsed(elapsedMs)}</span>

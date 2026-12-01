@@ -1,6 +1,9 @@
 [build]
   command = "npm run build"
   publish = "dist"
+  # Skip the build (and the 15 credits it costs) when only the Android files
+  # or GitHub scripts changed — nothing on the website is different then.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- src public index.html package.json package-lock.json vite.config.js tailwind.config.js postcss.config.js netlify.toml"
 
 [build.environment]
   NODE_VERSION = "22"

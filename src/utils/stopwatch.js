@@ -17,7 +17,12 @@ export function getElapsedMs(stopwatch) {
   return stopwatch.accumulatedMs + running;
 }
 
+// Time of the last timer started ON THIS DEVICE (used to open the timer screen
+// only for timers you start here, not ones synced from another device).
+export const localStart = { at: 0 };
+
 export function startStopwatch(subjectId, chapterId = null) {
+  localStart.at = Date.now();
   return {
     active: true,
     running: true,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import CommandCenter from './components/CommandCenter';
@@ -11,6 +11,8 @@ import MonthlyDashboard from './components/MonthlyDashboard';
 import DataManager from './components/DataManager';
 import StopwatchBar from './components/StopwatchBar';
 import FullscreenTimer from './components/FullscreenTimer';
+import TimerScreen from './components/TimerScreen';
+import { localStart } from './utils/stopwatch';
 import { usePersistentState } from './utils/storage';
 import { studyStreak } from './utils/calculations';
 import { pauseStopwatch, resumeStopwatch, resetStopwatch, buildCompletionLog } from './utils/stopwatch';
@@ -41,6 +43,8 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [subjectTrackerActiveId, setSubjectTrackerActiveId] = useState(null);
   const [fullscreenTimerOpen, setFullscreenTimerOpen] = useState(false);
+  const [timerScreenOpen, setTimerScreenOpen] = useState(false);
+  const overlayRef = useRef({ fullscreen: false, screen: false });
 
   const { user, authLoading, signUp, signIn, resetPassword, signOutUser, configured } = useAuth();
   const syncStatus = useCloudSync(user, state, setState);
@@ -50,6 +54,22 @@ export default function App() {
   const timerActive = !!state.stopwatch?.active;
 
   useTimerNotification(state.stopwatch, state.subjects);
+
+  overlayRef.current = { fullscreen: fullscreenTimerOpen, screen: timerScreenOpen };
+
+  // Open the timer screen when a timer is started on this device; close it
+  // when the timer ends.
+  const wasActiveRef = useRef(timerActive);
+  useEffect(() => {
+    if (timerActive && !wasActiveRef.current && Date.now() - localStart.at < 3000) {
+      setTimerScreenOpen(true);
+    }
+    if (!timerActive) {
+      setTimerScreenOpen(false);
+      setFullscreenTimerOpen(false);
+    }
+    wasActiveRef.current = timerActive;
+  }, [timerActive]);
 
   // Remember the current page across refreshes/reopens (e.g. reopening the
   // installed mobile app) — remounting on "dashboard" every time was jarring
@@ -71,6 +91,13 @@ export default function App() {
   useEffect(() => {
     window.history.pushState({ appTrap: true }, '');
     const onPopState = () => {
+      // Back button closes the full-screen clock, then the timer screen, first.
+      if (overlayRef.current.fullscreen || overlayRef.current.screen) {
+        if (overlayRef.current.fullscreen) setFullscreenTimerOpen(false);
+        else setTimerScreenOpen(false);
+        window.history.pushState({ appTrap: true }, '');
+        return;
+      }
       setPageRaw((prevPage) => {
         if (prevPage !== 'dashboard') {
           try {
@@ -168,9 +195,23 @@ export default function App() {
       <StopwatchBar
         state={state}
         setState={setState}
-        onJumpToChapter={jumpToTimerContext}
+        onJumpToChapter={() => setTimerScreenOpen(true)}
         onOpenFullscreen={() => setFullscreenTimerOpen(true)}
       />
+      {timerScreenOpen && timerActive && (
+        <TimerScreen
+          state={state}
+          subject={fullscreenSubject}
+          chapter={fullscreenChapter}
+          onMinimize={() => setTimerScreenOpen(false)}
+          onFullscreen={() => setFullscreenTimerOpen(true)}
+          onPause={handlePause}
+          onResume={handleResume}
+          onComplete={handleComplete}
+          onDiscard={() => setStopwatch(resetStopwatch())}
+          onGoToChapter={() => { setTimerScreenOpen(false); jumpToTimerContext(); }}
+        />
+      )}
       {fullscreenTimerOpen && timerActive && (
         <FullscreenTimer
           stopwatch={state.stopwatch}
