@@ -1,5 +1,8 @@
 name: Build Android app
 
+# Builds the APK. You only need this the first time (or if the app's icon,
+# name or phone permissions ever change). Normal feature changes reach the
+# app automatically through the website — no new APK needed.
 on:
   workflow_dispatch:
   push:
@@ -42,6 +45,9 @@ jobs:
         with:
           tag_name: apk-latest
           name: CA Final Study app (latest)
-          body: Download CA-Final-Study.apk below and install it on your phone.
+          body: |
+            Download CA-Final-Study.apk below and install it on your phone.
+
+            build: ${{ github.run_number }}
           files: CA-Final-Study.apk
           make_latest: true
