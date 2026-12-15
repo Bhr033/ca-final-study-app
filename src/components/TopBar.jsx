@@ -1,4 +1,4 @@
-import { Check, HardDrive } from 'lucide-react';
+import { Check, Download, HardDrive } from 'lucide-react';
 import { MobileNavTrigger } from './Sidebar';
 import { daysUntil } from '../utils/dates';
 import { syncStatusMeta } from '../utils/syncStatus';
@@ -14,7 +14,7 @@ const PAGE_TITLES = {
   data: ['Data Manager', 'Backup, restore, or reset your data'],
 };
 
-export default function TopBar({ page, settings, savedAt, onMenuClick, syncStatus }) {
+export default function TopBar({ page, settings, savedAt, onMenuClick, syncStatus, appUpdate }) {
   const [title, subtitle] = PAGE_TITLES[page] || ['', ''];
   const daysToExam = daysUntil(settings.examStartDate);
   const daysToLectures = daysUntil(settings.lecturesDeadline);
@@ -33,6 +33,7 @@ export default function TopBar({ page, settings, savedAt, onMenuClick, syncStatu
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <Chip label="Exam" value={daysToExam != null ? `${daysToExam}d` : '—'} tone="rose" />
           <Chip label="Lectures" value={daysToLectures != null ? `${daysToLectures}d` : '—'} tone="amber" />
+          <UpdateButton update={appUpdate} />
           <SyncIndicator status={syncStatus} />
           <SaveIndicator savedAt={savedAt} />
         </div>
@@ -82,5 +83,24 @@ function SaveIndicator({ savedAt }) {
       {savedAt ? <Check size={13} className="text-emerald-400" /> : <HardDrive size={13} />}
       <span>{savedAt ? 'Saved' : 'Saving…'}</span>
     </div>
+  );
+}
+
+// One-tap "Update available" button (Android app only). Appears when a newer
+// APK has been published; tapping it downloads and starts the install.
+function UpdateButton({ update }) {
+  if (!update?.supported) return null;
+  const { status, progress, install } = update;
+  if (!['available', 'downloading', 'installing', 'needs-permission'].includes(status)) return null;
+  const working = status === 'downloading' || status === 'installing';
+  return (
+    <button
+      onClick={install}
+      disabled={working}
+      className="flex items-center gap-1 sm:gap-1.5 border rounded-lg px-1.5 sm:px-2.5 py-1.5 text-xs font-semibold bg-brand-500 text-white border-brand-500 shadow-lg shadow-brand-500/20 disabled:opacity-80"
+    >
+      <Download size={13} className={working ? 'animate-bounce' : ''} />
+      <span className="whitespace-nowrap">{status === 'downloading' ? `${progress}%` : status === 'installing' ? 'Installing…' : 'Update'}</span>
+    </button>
   );
 }

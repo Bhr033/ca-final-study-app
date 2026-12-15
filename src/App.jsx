@@ -20,6 +20,7 @@ import { todayISO } from './utils/dates';
 import { useAuth } from './hooks/useAuth';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useTimerNotification } from './hooks/useTimerNotification';
+import { useAppUpdate } from './hooks/useAppUpdate';
 import LoginScreen, { LoadingScreen } from './components/LoginScreen';
 
 const VALID_PAGES = ['dashboard', 'subjects', 'homework', 'tests', 'daily', 'weekly', 'monthly', 'data'];
@@ -47,6 +48,7 @@ export default function App() {
   const overlayRef = useRef({ fullscreen: false, screen: false });
 
   const { user, authLoading, signUp, signIn, resetPassword, signOutUser, configured } = useAuth();
+  const appUpdate = useAppUpdate();
   const syncStatus = useCloudSync(user, state, setState);
   const cloudSync = { configured, user, authLoading, status: syncStatus, signIn, signUp, signOutUser };
 
@@ -167,7 +169,7 @@ export default function App() {
     daily: <DailyPlanner state={state} setState={setState} onOpenFullscreen={() => setFullscreenTimerOpen(true)} />,
     weekly: <WeeklyReview state={state} setState={setState} />,
     monthly: <MonthlyDashboard state={state} setState={setState} />,
-    data: <DataManager state={state} setState={setState} cloudSync={cloudSync} />,
+    data: <DataManager state={state} setState={setState} cloudSync={cloudSync} appUpdate={appUpdate} />,
   };
 
   // Sign-in comes first: nothing else is shown until you are signed in.
@@ -187,7 +189,7 @@ export default function App() {
         timerActive={timerActive}
       />
       <div className="flex-1 min-w-0">
-        <TopBar page={page} settings={state.settings} savedAt={savedAt} onMenuClick={() => setMobileNavOpen(true)} syncStatus={syncStatus} />
+        <TopBar page={page} settings={state.settings} savedAt={savedAt} onMenuClick={() => setMobileNavOpen(true)} syncStatus={syncStatus} appUpdate={appUpdate} />
         <main className={`p-4 lg:p-8 max-w-[1400px] mx-auto ${timerActive ? 'pb-24' : ''}`}>
           {pages[page]}
         </main>

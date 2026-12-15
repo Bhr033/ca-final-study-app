@@ -4,11 +4,12 @@ import Card from './shared/Card';
 import { Button, Input, Label } from './shared/FormControls';
 import ConfirmDialog from './shared/ConfirmDialog';
 import CloudSyncPanel from './CloudSyncPanel';
+import AppUpdatePanel from './AppUpdatePanel';
 import { emptyState } from '../data/seedData';
 import { normalizeState } from '../utils/storage';
 import { saveTextFile } from '../utils/native';
 
-export default function DataManager({ state, setState, cloudSync }) {
+export default function DataManager({ state, setState, cloudSync, appUpdate }) {
   const { settings, subjects, studyLog, dailyTasks, mockTests, weeklyTargets, monthlyTargets } = state;
   const [draft, setDraft] = useState(settings);
   const [resetOpen, setResetOpen] = useState(false);
@@ -68,6 +69,7 @@ export default function DataManager({ state, setState, cloudSync }) {
 
   return (
     <div className="space-y-5">
+      {appUpdate && <AppUpdatePanel update={appUpdate} />}
       <Card title="Exam Settings" subtitle="These dates power the countdowns and the chapter burndown chart">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
