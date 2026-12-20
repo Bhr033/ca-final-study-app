@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Bell } from 'lucide-react';
 import { Button, Label, Select } from './shared/FormControls';
-import { applyReminders, getReminderPrefs, reminderSupported, saveReminderPrefs } from '../utils/reminders';
+import { applyReminders, sendTestNotification, getReminderPrefs, reminderSupported, saveReminderPrefs } from '../utils/reminders';
 
 const hourLabel = (h) => `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`;
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -46,6 +46,12 @@ export default function ReminderPanel() {
           </Select>
         </div>
       </div>
+      <Button variant="ghost" onClick={async () => {
+        const r = await sendTestNotification();
+        setMsg(r === 'sent' ? 'Test notification will appear in about 3 seconds. Pull down your notification bar.' : 'Notifications are blocked. Allow notifications for this app in your phone settings.');
+      }}>
+        <Bell size={15} /> Test check notification
+      </Button>
       {msg && <p className="text-xs text-ink-500">{msg}</p>}
     </div>
   );

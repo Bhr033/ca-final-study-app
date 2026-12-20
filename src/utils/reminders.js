@@ -28,6 +28,38 @@ export function saveReminderPrefs(prefs) {
   try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* ignore */ }
 }
 
+// Own channel so reminders always play the phone's notification sound.
+async function ensureChannel(LN) {
+  await LN.createChannel({ id: CHANNEL_ID, name: 'Study reminders', description: 'Reminds you to study every 2 hours', importance: 4, visibility: 1, vibration: true });
+}
+
+// Shows a sample notification in about 3 seconds. Returns 'sent' | 'denied' | 'unsupported'.
+export async function sendTestNotification() {
+  if (!isNative) return 'unsupported';
+  try {
+    const { LocalNotifications: LN } = await import('@capacitor/local-notifications');
+    let perm = (await LN.checkPermissions()).display;
+    if (perm !== 'granted') perm = (await LN.requestPermissions()).display;
+    if (perm !== 'granted') return 'denied';
+    await ensureChannel(LN);
+    await LN.schedule({
+      notifications: [{
+        id: BASE_ID - 1,
+        title: 'CA Final Study',
+        body: 'This is a test notification. Your reminders will look like this.',
+        channelId: CHANNEL_ID,
+        smallIcon: 'ic_stat_cap',
+        largeIcon: 'ic_notif_large',
+        schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true },
+      }],
+    });
+    return 'sent';
+  } catch (err) {
+    console.warn('Could not send test notification.', err);
+    return 'denied';
+  }
+}
+
 // Cancels the old reminders and schedules the current ones. Returns
 // 'scheduled' | 'off' | 'denied' | 'unsupported'.
 export async function applyReminders() {
@@ -41,8 +73,7 @@ export async function applyReminders() {
     let perm = (await LN.checkPermissions()).display;
     if (perm !== 'granted') perm = (await LN.requestPermissions()).display;
     if (perm !== 'granted') return 'denied';
-    // Own channel so the reminder always plays the phone's notification sound.
-    await LN.createChannel({ id: CHANNEL_ID, name: 'Study reminders', description: 'Reminds you to study every 2 hours', importance: 4, visibility: 1, vibration: true });
+    await ensureChannel(LN);
     const notifications = [];
     for (let h = prefs.start, i = 0; h <= prefs.end; h += 2, i++) {
       notifications.push({
