@@ -3,7 +3,7 @@
   "appName": "CA Final Study",
   "webDir": "dist",
   "server": {
-     "url": "https://ca-final-study-bhargava.netlify.app/",
+     "url": "https://bhr033.github.io/ca-final-study-app/",
     "cleartext": false,
     "androidScheme": "https"
   },

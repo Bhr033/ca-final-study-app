@@ -5,6 +5,7 @@ import { Button, Input, Label } from './shared/FormControls';
 import ConfirmDialog from './shared/ConfirmDialog';
 import CloudSyncPanel from './CloudSyncPanel';
 import AppUpdatePanel from './AppUpdatePanel';
+import ReminderPanel from './ReminderPanel';
 import { emptyState } from '../data/seedData';
 import { normalizeState } from '../utils/storage';
 import { saveTextFile } from '../utils/native';
@@ -118,6 +119,10 @@ export default function DataManager({ state, setState, cloudSync, appUpdate }) {
 
       <Card title="Cloud Sync" subtitle="Optional — keep this data in sync across your phone, laptop, etc. via your own free Firebase account">
         <CloudSyncPanel {...cloudSync} />
+      </Card>
+
+      <Card title="Study reminders" subtitle="A notification every 2 hours to remind you to study">
+        <ReminderPanel />
       </Card>
 
       <Card title="Reset" subtitle="Wipe everything and start over from the default syllabus">

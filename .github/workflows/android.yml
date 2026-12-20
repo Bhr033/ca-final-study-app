@@ -43,7 +43,7 @@ jobs:
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: apk-latest
+          tag_name: build-${{ github.run_number }}
           name: CA Final Study app (latest)
           body: |
             Download CA-Final-Study.apk below and install it on your phone.
