@@ -4,6 +4,7 @@ import { isNative } from './native';
 // Scheduled as repeating daily notifications at fixed hours (e.g. 8, 10, 12 …),
 // so they keep firing even when the app is closed.
 const KEY = 'ca-final-os-reminders';
+const CHANNEL_ID = 'study-reminders-v2';
 const BASE_ID = 5000; // ids 5000–5023, one per hour of the day
 const MESSAGES = [
   'Time to study! Open a chapter and start a timer.',
@@ -40,13 +41,17 @@ export async function applyReminders() {
     let perm = (await LN.checkPermissions()).display;
     if (perm !== 'granted') perm = (await LN.requestPermissions()).display;
     if (perm !== 'granted') return 'denied';
+    // Own channel so the reminder always plays the phone's notification sound.
+    await LN.createChannel({ id: CHANNEL_ID, name: 'Study reminders', description: 'Reminds you to study every 2 hours', importance: 4, visibility: 1, vibration: true });
     const notifications = [];
     for (let h = prefs.start, i = 0; h <= prefs.end; h += 2, i++) {
       notifications.push({
         id: BASE_ID + h,
         title: 'CA Final Study',
         body: MESSAGES[i % MESSAGES.length],
-        smallIcon: 'ic_stat_icon',
+        channelId: CHANNEL_ID,
+        smallIcon: 'ic_stat_cap',
+        largeIcon: 'ic_notif_large',
         schedule: { on: { hour: h, minute: 0 }, allowWhileIdle: true },
       });
     }

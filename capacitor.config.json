@@ -12,7 +12,7 @@
   },
   "plugins": {
     "LocalNotifications": {
-      "smallIcon": "ic_stat_icon",
+      "smallIcon": "ic_stat_cap",
       "iconColor": "#6d6bf6"
     }
   }

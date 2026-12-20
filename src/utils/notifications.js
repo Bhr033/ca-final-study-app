@@ -74,7 +74,7 @@ export async function showTimerNotification({ title, body }) {
       const LN = await nativePlugin();
       if ((await LN.checkPermissions()).display !== 'granted') return;
       await LN.schedule({
-        notifications: [{ id: NATIVE_ID, title, body, ongoing: true, autoCancel: false, smallIcon: 'ic_stat_icon' }],
+        notifications: [{ id: NATIVE_ID, title, body, ongoing: true, autoCancel: false, smallIcon: 'ic_stat_cap', largeIcon: 'ic_notif_large' }],
       });
     } catch (err) {
       console.warn('Could not show timer notification.', err);
