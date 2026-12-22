@@ -21,6 +21,7 @@ import { useAuth } from './hooks/useAuth';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useTimerNotification } from './hooks/useTimerNotification';
 import { useAppUpdate } from './hooks/useAppUpdate';
+import { useWidgetSync } from './hooks/useWidgetSync';
 import LoginScreen, { LoadingScreen } from './components/LoginScreen';
 
 const VALID_PAGES = ['dashboard', 'subjects', 'homework', 'tests', 'daily', 'weekly', 'monthly', 'data'];
@@ -56,6 +57,7 @@ export default function App() {
   const timerActive = !!state.stopwatch?.active;
 
   useTimerNotification(state.stopwatch, state.subjects);
+  useWidgetSync(state);
 
   overlayRef.current = { fullscreen: fullscreenTimerOpen, screen: timerScreenOpen };
 

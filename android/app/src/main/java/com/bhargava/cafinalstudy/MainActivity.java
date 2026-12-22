@@ -9,6 +9,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Adds the "install update" ability used by the in-app Update button.
         registerPlugin(ApkUpdaterPlugin.class);
+        // Lets the app send study numbers to the home-screen widgets.
+        registerPlugin(WidgetBridgePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
